@@ -38,7 +38,7 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
@@ -57,6 +57,7 @@ jobs:
           set -euxo pipefail
           echo "=== Android SDK ==="
           ls -la "$ANDROID_HOME/build-tools/34.0.0"
+          ls -la "$ANDROID_HOME/build-tools/35.0.0"
           ls -la "$ANDROID_HOME/platforms/android-34"
           ls -la "$ANDROID_HOME/ndk/23.2.8568313"
           ls -la "$ANDROID_HOME/cmake/3.10.2.4988404"
