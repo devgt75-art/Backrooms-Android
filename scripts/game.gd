@@ -557,6 +557,8 @@ func _build_hud() -> void:
     run_button.button_down.connect(func(): Input.action_press("sprint"))
     run_button.button_up.connect(func(): Input.action_release("sprint"))
     var pause_button := _make_hud_button(root,"Ⅱ",Vector2(-82,24),Vector2(-24,82))
+    pause_button.anchor_top = 0.0
+    pause_button.anchor_bottom = 0.0
     pause_button.pressed.connect(_toggle_pause)
 
 func _make_hud_button(root: Control, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
