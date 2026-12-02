@@ -14,27 +14,49 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Android export
+      - name: Prepare Android toolchain
         shell: bash
         run: |
-          mkdir -p build
+          set -euxo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends openjdk-17-jdk-headless unzip wget
+          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/lib/android-sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
-          if [ ! -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk" ]; then
-            wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
-            unzip -q /tmp/templates.tpz -d /tmp/godot-templates
-            cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          fi
-          mkdir -p "$ANDROID_HOME"
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_password = "android"
+          EOF
 
-      - name: Import project
+      - name: Import project and validate scripts
         shell: bash
-        run: godot --headless --editor --path . --quit
+        run: |
+          set -euxo pipefail
+          godot --headless --editor --path . --quit
 
       - name: Export debug APK
         shell: bash
-        run: godot --headless --path . --export-debug "Android" build/BACKROOMS-THE-INFINITE.apk
+        run: |
+          set -euxo pipefail
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/BACKROOMS-THE-INFINITE.apk
+          test -s build/BACKROOMS-THE-INFINITE.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
