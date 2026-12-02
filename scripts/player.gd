@@ -7,12 +7,16 @@ var gravity := 18.0
 var look_enabled := true
 var flashlight_on := true
 var battery := 100.0
+var stamina := 100.0
+var sprinting := false
 var game_ref: Node
 
 var camera: Camera3D
 var lamp: SpotLight3D
 
 func _ready() -> void:
+    if not InputMap.has_action("sprint"):
+        InputMap.add_action("sprint")
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
@@ -54,8 +58,15 @@ func _physics_process(delta: float) -> void:
         Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
     )
     var direction := (global_transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-    velocity.x = direction.x * speed
-    velocity.z = direction.z * speed
+    sprinting = Input.is_action_pressed("sprint") and input_dir.length() > 0.1 and stamina > 1.0
+    var current_speed := speed
+    if sprinting:
+        current_speed = speed * 1.55
+        stamina = maxf(0.0, stamina - delta * 24.0)
+    else:
+        stamina = minf(100.0, stamina + delta * 13.0)
+    velocity.x = direction.x * current_speed
+    velocity.z = direction.z * current_speed
     if not is_on_floor():
         velocity.y -= gravity * delta
     else:
