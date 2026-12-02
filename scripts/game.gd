@@ -13,6 +13,7 @@ var won := false
 var objective_label: Label
 var status_label: Label
 var message_label: Label
+var threat_label: Label
 var exit_area: Area3D
 var fuse_nodes: Array[Node3D] = []
 var menu_layer: CanvasLayer
@@ -156,7 +157,12 @@ func _create_level() -> void:
         _build_hud()
     else:
         _update_hud()
-    _show_message("LEVEL %02d — FIND 3 POWER CELLS. REACH THE EXIT." % level_index, 5.0)
+    var chapter_intro := "YOU FELL THROUGH THE WALL. THE LIGHTS NEVER STOP BUZZING."
+    if level_index == 2:
+        chapter_intro = "THE HUM IS GONE. SOMETHING IS MOVING IN THE DARK."
+    elif level_index == 3:
+        chapter_intro = "THE WALLS ARE BLEEDING STATIC. IT KNOWS YOU ARE HERE."
+    _show_message("CHAPTER %02d\\n%s\\nFIND 3 CELLS. REACH THE EXIT." % [level_index,chapter_intro], 6.0)
 
 func _start_ambience() -> void:
     if is_instance_valid(ambience_player):
@@ -448,6 +454,16 @@ func _build_hud() -> void:
     message_label.add_theme_font_size_override("font_size",22)
     message_label.add_theme_color_override("font_color",Color(1.0,0.9,0.66))
     root.add_child(message_label)
+    threat_label = Label.new()
+    threat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    threat_label.anchor_left = 0.25
+    threat_label.anchor_right = 0.75
+    threat_label.anchor_top = 0.78
+    threat_label.anchor_bottom = 0.84
+    threat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    threat_label.add_theme_font_size_override("font_size", 18)
+    threat_label.add_theme_color_override("font_color", Color(0.95,0.12,0.08,0.0))
+    root.add_child(threat_label)
     _update_hud()
     var joystick: Control = JOYSTICK_SCRIPT.new()
     joystick.name = "VirtualJoystick"
@@ -536,6 +552,13 @@ func _process(delta: float) -> void:
                 light.light_energy = lerpf(light.light_energy, 0.62, delta * 7.0) + sin(ambience_clock * 8.0 + light.position.x) * 0.008
     if player and is_instance_valid(status_label) and not game_over:
         _update_hud()
+        if is_instance_valid(enemy) and is_instance_valid(threat_label):
+            var threat_distance := player.global_position.distance_to(enemy.global_position)
+            if threat_distance < 9.0:
+                threat_label.text = "IT IS CLOSE  •  KEEP MOVING"
+                threat_label.add_theme_color_override("font_color",Color(1.0,0.12,0.08,clampf((9.0 - threat_distance) / 5.0,0.25,1.0)))
+            else:
+                threat_label.text = ""
 
 func _show_message(value: String, duration: float) -> void:
     if is_instance_valid(message_label):
