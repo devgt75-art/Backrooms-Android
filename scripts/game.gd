@@ -268,6 +268,20 @@ func _build_environment() -> void:
     ]
     for item in walls:
         _box(level_root, item[1], item[0], wall_mat)
+    # Each chapter changes the geometry, not only the color palette.
+    if level_index == 2:
+        for p in [Vector3(-14,1.55,-8),Vector3(-2,1.55,-15),Vector3(10,1.55,-9),Vector3(15,1.55,9),Vector3(-7,1.55,14)]:
+            _box(level_root,Vector3(0.72,3.1,0.72),p,wall_mat)
+        for z in [-12.0,0.0,12.0]:
+            _box(level_root,Vector3(27,0.22,0.22),Vector3(0,2.85,z),trim_mat)
+        for x in [-16.0,16.0]:
+            _box(level_root,Vector3(0.22,0.22,27),Vector3(x,2.72,0),trim_mat)
+    elif level_index == 3:
+        for p in [Vector3(-13,1.5,-4),Vector3(-4,1.5,-13),Vector3(7,1.5,-8),Vector3(13,1.5,4),Vector3(2,1.5,13),Vector3(-12,1.5,13)]:
+            _box(level_root,Vector3(1.0,3.0,1.0),p,wall_mat)
+        for p in [Vector3(-7,1.25,2),Vector3(8,1.25,10),Vector3(13,1.25,-13)]:
+            _box(level_root,Vector3(4.0,2.5,0.35),p,trim_mat)
+        _box(level_root,Vector3(0.25,3.0,24),Vector3(0,1.5,0),wall_mat)
     # Fluorescent ceiling panels and distant light pools.
     for x in range(-16, 17, 8):
         for z in range(-16, 17, 8):
@@ -294,12 +308,18 @@ func _build_environment() -> void:
 
 func _spawn_player() -> void:
     player = PLAYER_SCRIPT.new()
-    player.position = Vector3(-16,0.1,-16)
+    player.position = Vector3(-16,0.1,-16) if level_index == 1 else (Vector3(16,0.1,-16) if level_index == 2 else Vector3(-16,0.1,16))
     player.game_ref = self
     level_root.add_child(player)
 
 func _spawn_items() -> void:
-    var positions := [Vector3(14,0.6,-15), Vector3(-15,0.6,12), Vector3(15,0.6,15)]
+    var positions: Array[Vector3]
+    if level_index == 1:
+        positions = [Vector3(14,0.6,-15),Vector3(-15,0.6,12),Vector3(15,0.6,15)]
+    elif level_index == 2:
+        positions = [Vector3(15,0.6,12),Vector3(-14,0.6,-15),Vector3(12,0.6,-15)]
+    else:
+        positions = [Vector3(-15,0.6,-12),Vector3(15,0.6,13),Vector3(14,0.6,-14)]
     for p in positions:
         var item := Area3D.new()
         item.position = p
@@ -337,7 +357,7 @@ func _on_fuse_touched(body: Node3D, item: Node3D) -> void:
 
 func _spawn_enemy() -> void:
     enemy = ENEMY_SCRIPT.new()
-    enemy.position = Vector3(15,0.1,-15)
+    enemy.position = Vector3(15,0.1,-15) if level_index == 1 else (Vector3(-15,0.1,15) if level_index == 2 else Vector3(15,0.1,-15))
     enemy.target = player
     enemy.game_ref = self
     level_root.add_child(enemy)
