@@ -35,7 +35,7 @@ func _update_value(point: Vector2) -> void:
     if delta.length() > radius:
         delta = delta.normalized() * radius
     knob = delta
-    value = Vector2(delta.x / radius, -delta.y / radius)
+    value = Vector2(delta.x / radius, delta.y / radius)
     if value.length() < deadzone / radius:
         value = Vector2.ZERO
     vector_changed.emit(value)
