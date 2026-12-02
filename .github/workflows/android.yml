@@ -48,14 +48,18 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          godot --headless --editor --path . --quit
+          echo "=== Android SDK ==="
+          ls -la "$ANDROID_HOME/build-tools/34.0.0" || true
+          echo "=== Export templates ==="
+          ls -lah "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          godot --headless --editor --path . --quit --verbose
 
       - name: Export debug APK
         shell: bash
         run: |
           set -euxo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/BACKROOMS-THE-INFINITE.apk
+          godot --headless --path . --export-debug "Android" build/BACKROOMS-THE-INFINITE.apk --verbose
           test -s build/BACKROOMS-THE-INFINITE.apk
 
       - name: Upload APK
