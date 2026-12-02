@@ -59,6 +59,12 @@ jobs:
           ls -lah "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           godot --headless --editor --path . --quit --verbose
 
+      - name: Run gameplay smoke test
+        shell: bash
+        run: |
+          set -euxo pipefail
+          godot --headless --path . -- --smoke-test
+
       - name: Export debug APK
         shell: bash
         run: |
