@@ -24,6 +24,9 @@ var level_root: Node3D
 var best_level_reached := 1
 var flicker_lights: Array[OmniLight3D] = []
 var ambience_clock := 0.0
+var ambience_player: AudioStreamPlayer
+var ambience_playback: AudioStreamGeneratorPlayback
+var ambience_sample_index := 0
 
 func _ready() -> void:
     randomize()
@@ -130,6 +133,7 @@ func _start_game(from_save := false) -> void:
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _load_progress()
     level_index = clampi(best_level_reached, 1, total_levels) if from_save else 1
+    _start_ambience()
     _create_level()
 
 func _create_level() -> void:
@@ -146,6 +150,32 @@ func _create_level() -> void:
     else:
         _update_hud()
     _show_message("LEVEL %02d — FIND 3 POWER CELLS. REACH THE EXIT." % level_index, 5.0)
+
+func _start_ambience() -> void:
+    if is_instance_valid(ambience_player):
+        ambience_player.queue_free()
+    var stream := AudioStreamGenerator.new()
+    stream.mix_rate = 22050.0
+    stream.buffer_length = 0.45
+    ambience_player = AudioStreamPlayer.new()
+    ambience_player.stream = stream
+    ambience_player.volume_db = -25.0
+    add_child(ambience_player)
+    ambience_player.play()
+    ambience_playback = ambience_player.get_stream_playback() as AudioStreamGeneratorPlayback
+    ambience_sample_index = 0
+
+func _feed_ambience() -> void:
+    if not is_instance_valid(ambience_player) or not ambience_player.playing or not is_instance_valid(ambience_playback):
+        return
+    var frames := ambience_playback.get_frames_available()
+    for i in range(frames):
+        var t := float(ambience_sample_index) / 22050.0
+        var tone := sin(t * TAU * 43.0) * 0.045 + sin(t * TAU * 57.0) * 0.022 + sin(t * TAU * 86.0) * 0.012
+        var pulse := 0.72 + sin(t * TAU * 0.18) * 0.20
+        var sample := clampf((tone * pulse) + randf_range(-0.004, 0.004), -0.12, 0.12)
+        ambience_playback.push_frame(Vector2(sample, sample))
+        ambience_sample_index += 1
 
 func _load_progress() -> void:
     var data := ConfigFile.new()
@@ -425,6 +455,7 @@ func _update_hud() -> void:
 
 func _process(delta: float) -> void:
     ambience_clock += delta
+    _feed_ambience()
     for light in flicker_lights:
         if is_instance_valid(light):
             if randf() < 0.002:
