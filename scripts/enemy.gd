@@ -78,7 +78,10 @@ func _physics_process(delta: float) -> void:
         can_see_player = hit.is_empty() or hit.get("collider") == target
 
     var destination := global_position
-    if can_see_player:
+    var hears_player := false
+    if distance < 23.0 and target.get("sprinting") == true:
+        hears_player = true
+    if can_see_player or hears_player:
         state = "CHASE"
         alert_time = 4.5
         last_known_position = target.global_position
