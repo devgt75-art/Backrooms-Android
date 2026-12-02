@@ -99,8 +99,8 @@ func _physics_process(delta: float) -> void:
     if move_offset.length() > 0.18:
         var direction := move_offset.normalized()
         var level_bonus := 0.0
-        if is_instance_valid(game_ref) and "level_index" in game_ref:
-            level_bonus = float(game_ref.level_index - 1) * 0.35
+        if is_instance_valid(game_ref):
+            level_bonus = float(game_ref.get("level_index") - 1) * 0.35
         var current_speed := speed + level_bonus
         if state == "CHASE":
             current_speed *= 1.25
