@@ -308,7 +308,7 @@ func _build_environment() -> void:
 
 func _spawn_player() -> void:
     player = PLAYER_SCRIPT.new()
-    player.position = Vector3(-16,0.1,-16) if level_index == 1 else (Vector3(16,0.1,-16) if level_index == 2 else Vector3(-16,0.1,16))
+    player.position = Vector3(-16,0.1,-16) if level_index == 1 else (Vector3(16,0.1,-16) if level_index == 2 else Vector3(16,0.1,16))
     player.game_ref = self
     level_root.add_child(player)
 
