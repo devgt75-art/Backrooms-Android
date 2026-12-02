@@ -23,6 +23,9 @@ var hunt_memory := 0.0
 var lunge_timer := 0.0
 var last_player_position := Vector3.ZERO
 var footstep_noise_radius := 0.0
+var growl_player: AudioStreamPlayer3D
+var growl_playback: AudioStreamGeneratorPlayback
+var growl_sample_index := 0
 
 func _mat(color: Color, emission: Color = Color.BLACK, energy := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -113,6 +116,34 @@ func _ready() -> void:
     ]
     last_known_position = global_position
     last_player_position = target.global_position if is_instance_valid(target) else global_position
+    var growl_stream := AudioStreamGenerator.new()
+    growl_stream.mix_rate = 22050.0
+    growl_stream.buffer_length = 0.3
+    growl_player = AudioStreamPlayer3D.new()
+    growl_player.stream = growl_stream
+    growl_player.volume_db = -38.0
+    growl_player.max_distance = 28.0
+    growl_player.unit_size = 5.0
+    add_child(growl_player)
+    growl_player.play()
+    growl_playback = growl_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _feed_growl(distance: float) -> void:
+    if not is_instance_valid(growl_playback) or not is_instance_valid(growl_player):
+        return
+    var proximity := clampf(1.0 - distance / 24.0, 0.0, 1.0)
+    growl_player.volume_db = lerpf(-42.0,-11.0,proximity)
+    var frames := growl_playback.get_frames_available()
+    for i in range(frames):
+        var t := float(growl_sample_index) / 22050.0
+        var pulse := 0.55 + 0.45 * sin(t * TAU * 0.72)
+        var low := sin(t * TAU * (34.0 + proximity * 17.0)) * 0.10
+        var throat := sin(t * TAU * (61.0 + sin(t * 1.7) * 4.0)) * 0.045
+        var breath := sin(t * TAU * 4.2) * 0.018
+        var noise := randf_range(-0.012,0.012)
+        var sample := clampf((low + throat + breath + noise) * pulse * proximity, -0.22, 0.22)
+        growl_playback.push_frame(Vector2(sample,sample))
+        growl_sample_index += 1
 
 func _can_see_player(distance: float) -> bool:
     if distance > 22.0:
@@ -169,6 +200,7 @@ func _physics_process(delta: float) -> void:
     var offset := target.global_position - global_position
     offset.y = 0.0
     var distance := offset.length()
+    _feed_growl(distance)
     var visible := _can_see_player(distance)
     var player_moving := target.global_position.distance_to(last_player_position) > 0.025
     last_player_position = target.global_position
