@@ -110,6 +110,7 @@ func _build_main_menu() -> void:
     _make_menu_button(content, "NEW GAME", _start_game)
     _make_menu_button(content, "CONTINUE", _continue_game)
     _make_menu_button(content, "HOW TO SURVIVE", _show_instructions)
+    _make_menu_button(content, "SETTINGS", _show_settings)
     var footer := Label.new()
     footer.text = "BEST UNLOCKED: LEVEL %02d   •   FIND CELLS. ESCAPE." % best_level_reached
     footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -117,6 +118,59 @@ func _build_main_menu() -> void:
     footer.add_theme_font_size_override("font_size", 12)
     footer.add_theme_color_override("font_color", Color(0.48, 0.46, 0.39))
     content.add_child(footer)
+
+func _show_settings() -> void:
+    var config := ConfigFile.new()
+    config.load("user://backrooms_settings.cfg")
+    var current_sensitivity := float(config.get_value("controls","look_sensitivity",0.0032))
+    var current_volume := float(config.get_value("audio","master_volume",0.8))
+    var dialog := AcceptDialog.new()
+    dialog.title = "GAME SETTINGS"
+    dialog.ok_button_text = "SAVE & CLOSE"
+    dialog.min_size = Vector2i(430,300)
+    var panel := VBoxContainer.new()
+    panel.position = Vector2(18,18)
+    panel.size = Vector2(390,230)
+    panel.add_theme_constant_override("separation",12)
+    var sensitivity_label := Label.new()
+    sensitivity_label.text = "CAMERA SENSITIVITY  %.3f" % current_sensitivity
+    panel.add_child(sensitivity_label)
+    var sensitivity_slider := HSlider.new()
+    sensitivity_slider.min_value = 0.0015
+    sensitivity_slider.max_value = 0.0060
+    sensitivity_slider.step = 0.0001
+    sensitivity_slider.value = current_sensitivity
+    sensitivity_slider.value_changed.connect(func(value: float):
+        current_sensitivity = value
+        sensitivity_label.text = "CAMERA SENSITIVITY  %.3f" % value
+    )
+    panel.add_child(sensitivity_slider)
+    var volume_label := Label.new()
+    volume_label.text = "MASTER VOLUME  %d%%" % int(current_volume * 100.0)
+    panel.add_child(volume_label)
+    var volume_slider := HSlider.new()
+    volume_slider.min_value = 0.0
+    volume_slider.max_value = 1.0
+    volume_slider.step = 0.05
+    volume_slider.value = current_volume
+    volume_slider.value_changed.connect(func(value: float):
+        current_volume = value
+        volume_label.text = "MASTER VOLUME  %d%%" % int(value * 100.0)
+        AudioServer.set_bus_volume_db(0,linear_to_db(maxf(value,0.001)))
+    )
+    panel.add_child(volume_slider)
+    dialog.add_child(panel)
+    dialog.confirmed.connect(func():
+        config.set_value("controls","look_sensitivity",current_sensitivity)
+        config.set_value("audio","master_volume",current_volume)
+        config.save("user://backrooms_settings.cfg")
+        if is_instance_valid(player):
+            player.look_sensitivity = current_sensitivity
+            player.mouse_sensitivity = current_sensitivity * 0.625
+        AudioServer.set_bus_volume_db(0,linear_to_db(maxf(current_volume,0.001)))
+    )
+    menu_layer.add_child(dialog)
+    dialog.popup_centered()
 
 func _show_instructions() -> void:
     var dialog := AcceptDialog.new()
