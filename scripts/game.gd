@@ -14,9 +14,109 @@ var status_label: Label
 var message_label: Label
 var exit_area: Area3D
 var fuse_nodes: Array[Node3D] = []
+var menu_layer: CanvasLayer
+var paused := false
+var best_escape_time := 0.0
+var run_started_at := 0.0
 
 func _ready() -> void:
     randomize()
+    _build_main_menu()
+
+func _make_menu_button(parent: Control, caption: String, callback: Callable) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(280, 58)
+    button.add_theme_font_size_override("font_size", 20)
+    button.add_theme_color_override("font_color", Color(0.94, 0.88, 0.69))
+    button.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.82))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.10, 0.095, 0.07, 0.94)
+    normal.border_color = Color(0.52, 0.43, 0.22, 0.9)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(7)
+    normal.content_margin_left = 18
+    normal.content_margin_right = 18
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.19, 0.16, 0.10, 0.98)
+    hover.border_color = Color(0.86, 0.70, 0.34)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", hover)
+    button.pressed.connect(callback)
+    parent.add_child(button)
+    return button
+
+func _build_main_menu() -> void:
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    menu_layer = CanvasLayer.new()
+    add_child(menu_layer)
+    var background := ColorRect.new()
+    background.color = Color(0.018, 0.019, 0.015, 1.0)
+    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_layer.add_child(background)
+    var glow := ColorRect.new()
+    glow.color = Color(0.20, 0.17, 0.08, 0.16)
+    glow.anchor_left = 0.0
+    glow.anchor_right = 1.0
+    glow.anchor_top = 0.0
+    glow.anchor_bottom = 0.42
+    background.add_child(glow)
+    var content := VBoxContainer.new()
+    content.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    content.position = Vector2(-170, -220)
+    content.custom_minimum_size = Vector2(340, 440)
+    content.add_theme_constant_override("separation", 16)
+    menu_layer.add_child(content)
+    var eyebrow := Label.new()
+    eyebrow.text = "A FIRST-PERSON SURVIVAL HORROR"
+    eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    eyebrow.add_theme_font_size_override("font_size", 12)
+    eyebrow.add_theme_color_override("font_color", Color(0.67, 0.57, 0.34))
+    content.add_child(eyebrow)
+    var title := Label.new()
+    title.text = "BACKROOMS"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 43)
+    title.add_theme_color_override("font_color", Color(0.91, 0.83, 0.58))
+    content.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "THE INFINITE"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 19)
+    subtitle.add_theme_color_override("font_color", Color(0.72, 0.67, 0.52))
+    content.add_child(subtitle)
+    var gap := Control.new()
+    gap.custom_minimum_size.y = 22
+    content.add_child(gap)
+    _make_menu_button(content, "ENTER THE BACKROOMS", _start_game)
+    _make_menu_button(content, "HOW TO SURVIVE", _show_instructions)
+    var footer := Label.new()
+    footer.text = "FIND THE CELLS. AVOID THE STALKER. ESCAPE."
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    footer.add_theme_font_size_override("font_size", 12)
+    footer.add_theme_color_override("font_color", Color(0.48, 0.46, 0.39))
+    content.add_child(footer)
+
+func _show_instructions() -> void:
+    var dialog := AcceptDialog.new()
+    dialog.title = "SURVIVAL GUIDE"
+    dialog.dialog_text = "Collect all 3 power cells to unlock the exit.\n\nUse the left touch controls to move. Swipe the right side to look around.\nTap LIGHT to toggle your flashlight. Keep an eye on your battery.\n\nThe Stalker hears you. Keep moving and watch the corners."
+    dialog.ok_button_text = "UNDERSTOOD"
+    menu_layer.add_child(dialog)
+    dialog.popup_centered(Vector2i(440, 300))
+
+func _start_game() -> void:
+    if is_instance_valid(menu_layer):
+        menu_layer.queue_free()
+    menu_layer = null
+    game_over = false
+    won = false
+    paused = false
+    fuses = 0
+    run_started_at = Time.get_ticks_msec() / 1000.0
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _build_environment()
     _spawn_player()
     _spawn_items()
@@ -205,6 +305,13 @@ func _build_hud() -> void:
     _add_touch_button(root,"▶",Vector2(175,605),"move_right")
     _add_touch_button(root,"LIGHT",Vector2(-150,590),"flashlight",true)
     _add_touch_button(root,"USE",Vector2(-150,665),"interact",true)
+    var pause_button := Button.new()
+    pause_button.text = "Ⅱ"
+    pause_button.position = Vector2(get_viewport().get_visible_rect().size.x - 76, 24)
+    pause_button.size = Vector2(54, 48)
+    pause_button.add_theme_font_size_override("font_size", 24)
+    pause_button.pressed.connect(_toggle_pause)
+    root.add_child(pause_button)
 
 func _add_touch_button(root: Control, caption: String, pos: Vector2, action: String, right_side := false) -> void:
     var button := TouchScreenButton.new()
@@ -254,6 +361,55 @@ func _end_screen(title: String, subtitle: String) -> void:
     panel.add_child(label)
     set_process_input(true)
 
+func _toggle_pause() -> void:
+    if game_over:
+        return
+    paused = not paused
+    get_tree().paused = paused
+    if paused:
+        _show_pause_overlay()
+    else:
+        _remove_pause_overlay()
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+
+func _show_pause_overlay() -> void:
+    var overlay := ColorRect.new()
+    overlay.name = "PauseOverlay"
+    overlay.color = Color(0.01, 0.012, 0.01, 0.88)
+    overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.add_child(overlay)
+    var panel := VBoxContainer.new()
+    panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    panel.position = Vector2(-150, -125)
+    panel.custom_minimum_size = Vector2(300, 250)
+    panel.add_theme_constant_override("separation", 14)
+    overlay.add_child(panel)
+    var title := Label.new()
+    title.text = "PAUSED"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 34)
+    title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.61))
+    panel.add_child(title)
+    _make_menu_button(panel, "RESUME", _toggle_pause)
+    _make_menu_button(panel, "RESTART", _restart_game)
+    _make_menu_button(panel, "MAIN MENU", _return_to_menu)
+
+func _remove_pause_overlay() -> void:
+    if is_instance_valid(hud):
+        var overlay := hud.get_node_or_null("PauseOverlay")
+        if overlay:
+            overlay.queue_free()
+
+func _restart_game() -> void:
+    get_tree().paused = false
+    get_tree().reload_current_scene()
+
+func _return_to_menu() -> void:
+    get_tree().paused = false
+    get_tree().reload_current_scene()
+
 func _input(event: InputEvent) -> void:
-    if game_over and (event is InputEventScreenTouch or (event is InputEventKey and event.pressed and event.keycode == KEY_ENTER)):
-        get_tree().reload_current_scene()
+    if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and not game_over:
+        _toggle_pause()
+    elif game_over and (event is InputEventScreenTouch or (event is InputEventKey and event.pressed and event.keycode == KEY_ENTER)):
+        _restart_game()
