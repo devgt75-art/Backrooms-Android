@@ -51,6 +51,20 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Download CC0 Backrooms environment assets
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p assets
+          curl --fail --location --retry 3 --retry-all-errors https://cdn.3dassets.dev/assets/25153/v1/model.glb -o assets/backrooms_wall.glb
+          curl --fail --location --retry 3 --retry-all-errors https://cdn.3dassets.dev/assets/25171/v1/model.glb -o assets/backrooms_carpet.glb
+          curl --fail --location --retry 3 --retry-all-errors https://cdn.3dassets.dev/assets/25170/v1/model.glb -o assets/backrooms_fluorescent_ceiling.glb
+          for asset in assets/*.glb; do
+            test -s "$asset"
+            test "$(head -c 4 "$asset")" = "glTF"
+            file "$asset"
+          done
+
       - name: Import project and validate scripts
         shell: bash
         run: |
