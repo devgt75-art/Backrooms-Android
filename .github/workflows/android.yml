@@ -1,0 +1,45 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  export-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Android export
+        shell: bash
+        run: |
+          mkdir -p build
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          if [ ! -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk" ]; then
+            wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
+            unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+            cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          fi
+          mkdir -p "$ANDROID_HOME"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Import project
+        shell: bash
+        run: godot --headless --editor --path . --quit
+
+      - name: Export debug APK
+        shell: bash
+        run: godot --headless --path . --export-debug "Android" build/BACKROOMS-THE-INFINITE.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BACKROOMS-THE-INFINITE-APK
+          path: build/BACKROOMS-THE-INFINITE.apk
+          if-no-files-found: error
+          retention-days: 14
