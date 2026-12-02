@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
+const JOYSTICK_SCRIPT = preload("res://scripts/virtual_joystick.gd")
 var player: PlayerController
 var enemy: Stalker
 var hud: CanvasLayer
@@ -30,6 +31,8 @@ var ambience_sample_index := 0
 
 func _ready() -> void:
     randomize()
+    if not InputMap.has_action("sprint"):
+        InputMap.add_action("sprint")
     _load_progress()
     if OS.get_cmdline_user_args().has("--smoke-test"):
         _start_game()
@@ -422,34 +425,74 @@ func _build_hud() -> void:
     message_label.add_theme_color_override("font_color",Color(1.0,0.9,0.66))
     root.add_child(message_label)
     _update_hud()
-    _add_touch_button(root,"▲",Vector2(100,560),"move_forward")
-    _add_touch_button(root,"▼",Vector2(100,650),"move_back")
-    _add_touch_button(root,"◀",Vector2(25,605),"move_left")
-    _add_touch_button(root,"▶",Vector2(175,605),"move_right")
-    _add_touch_button(root,"LIGHT",Vector2(-150,590),"flashlight",true)
-    _add_touch_button(root,"RUN",Vector2(-150,665),"sprint",true)
-    var pause_button := Button.new()
-    pause_button.text = "Ⅱ"
-    pause_button.position = Vector2(get_viewport().get_visible_rect().size.x - 76, 24)
-    pause_button.size = Vector2(54, 48)
-    pause_button.add_theme_font_size_override("font_size", 24)
-    pause_button.pressed.connect(_toggle_pause)
-    root.add_child(pause_button)
+    var joystick: Control = JOYSTICK_SCRIPT.new()
+    joystick.name = "VirtualJoystick"
+    joystick.anchor_left = 0.0
+    joystick.anchor_top = 1.0
+    joystick.anchor_right = 0.0
+    joystick.anchor_bottom = 1.0
+    joystick.offset_left = 24.0
+    joystick.offset_top = -198.0
+    joystick.offset_right = 200.0
+    joystick.offset_bottom = -22.0
+    joystick.vector_changed.connect(player.set_virtual_move)
+    root.add_child(joystick)
 
-func _add_touch_button(root: Control, caption: String, pos: Vector2, action: String, right_side := false) -> void:
-    var button := TouchScreenButton.new()
-    var shape := RectangleShape2D.new()
-    shape.size = Vector2(100,70)
-    button.shape = shape
-    button.position = Vector2(get_viewport().get_visible_rect().size.x + pos.x if right_side else pos.x, pos.y)
-    button.action = action
+    var look_hint := Label.new()
+    look_hint.text = "DRAG TO LOOK"
+    look_hint.anchor_left = 0.5
+    look_hint.anchor_right = 1.0
+    look_hint.anchor_top = 1.0
+    look_hint.anchor_bottom = 1.0
+    look_hint.offset_left = 30.0
+    look_hint.offset_top = -34.0
+    look_hint.offset_right = -24.0
+    look_hint.offset_bottom = -12.0
+    look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    look_hint.add_theme_font_size_override("font_size", 11)
+    look_hint.add_theme_color_override("font_color", Color(0.86,0.82,0.68,0.55))
+    root.add_child(look_hint)
+
+    _add_hud_button(root,"LIGHT",Vector2(-174,-112),Vector2(-28,-28),_on_flashlight_button)
+    var run_button := _make_hud_button(root,"RUN",Vector2(-174,-194),Vector2(-28,-110))
+    run_button.button_down.connect(func(): Input.action_press("sprint"))
+    run_button.button_up.connect(func(): Input.action_release("sprint"))
+    var pause_button := _make_hud_button(root,"Ⅱ",Vector2(-82,24),Vector2(-24,24))
+    pause_button.pressed.connect(_toggle_pause)
+
+func _make_hud_button(root: Control, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.anchor_left = 1.0
+    button.anchor_right = 1.0
+    button.anchor_top = 1.0
+    button.anchor_bottom = 1.0
+    button.offset_left = top_left.x
+    button.offset_top = top_left.y
+    button.offset_right = bottom_right.x
+    button.offset_bottom = bottom_right.y
+    button.add_theme_font_size_override("font_size", 16)
+    button.add_theme_color_override("font_color", Color(0.95,0.90,0.76))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.035,0.04,0.03,0.76)
+    normal.border_color = Color(0.72,0.65,0.45,0.72)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(14)
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.19,0.16,0.10,0.92)
+    button.add_theme_stylebox_override("normal",normal)
+    button.add_theme_stylebox_override("hover",hover)
+    button.add_theme_stylebox_override("pressed",hover)
     root.add_child(button)
-    var label := Label.new()
-    label.text = caption
-    label.position = button.position - Vector2(30,18)
-    label.add_theme_font_size_override("font_size",18)
-    label.add_theme_color_override("font_color",Color(1,1,1,0.85))
-    root.add_child(label)
+    return button
+
+func _add_hud_button(root: Control, caption: String, top_left: Vector2, bottom_right: Vector2, callback: Callable) -> void:
+    var button := _make_hud_button(root,caption,top_left,bottom_right)
+    button.pressed.connect(callback)
+
+func _on_flashlight_button() -> void:
+    if is_instance_valid(player):
+        player.toggle_flashlight()
 
 func _update_hud() -> void:
     if not is_instance_valid(objective_label):
