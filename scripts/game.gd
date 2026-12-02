@@ -263,6 +263,10 @@ func _on_exit_reached(body: Node3D) -> void:
         if fuses >= total_fuses:
             won = true
             game_over = true
+            if is_instance_valid(player):
+                player.set_physics_process(false)
+            if is_instance_valid(enemy):
+                enemy.set_physics_process(false)
             _end_screen("YOU ESCAPED", "ALL POWER CELLS RECOVERED")
         else:
             _show_message("THE EXIT IS LOCKED. %d POWER CELLS LEFT." % (total_fuses-fuses), 2.5)
@@ -271,6 +275,10 @@ func player_caught() -> void:
     if game_over:
         return
     game_over = true
+    if is_instance_valid(player):
+        player.set_physics_process(false)
+    if is_instance_valid(enemy):
+        enemy.set_physics_process(false)
     _end_screen("CAUGHT", "THE BACKROOMS KEEP WHAT THEY FIND")
 
 func _build_hud() -> void:
@@ -376,6 +384,7 @@ func _show_pause_overlay() -> void:
     var overlay := ColorRect.new()
     overlay.name = "PauseOverlay"
     overlay.color = Color(0.01, 0.012, 0.01, 0.88)
+    overlay.process_mode = Node.PROCESS_MODE_ALWAYS
     overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     hud.add_child(overlay)
     var panel := VBoxContainer.new()
