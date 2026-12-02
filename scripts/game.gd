@@ -93,10 +93,11 @@ func _build_main_menu() -> void:
     var gap := Control.new()
     gap.custom_minimum_size.y = 22
     content.add_child(gap)
-    _make_menu_button(content, "ENTER THE BACKROOMS", _start_game)
+    _make_menu_button(content, "NEW GAME", _start_game)
+    _make_menu_button(content, "CONTINUE", _continue_game)
     _make_menu_button(content, "HOW TO SURVIVE", _show_instructions)
     var footer := Label.new()
-    footer.text = "FIND THE CELLS. AVOID THE STALKER. ESCAPE."
+    footer.text = "BEST UNLOCKED: LEVEL %02d   •   FIND CELLS. ESCAPE." % best_level_reached
     footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     footer.add_theme_font_size_override("font_size", 12)
@@ -111,7 +112,10 @@ func _show_instructions() -> void:
     menu_layer.add_child(dialog)
     dialog.popup_centered(Vector2i(440, 300))
 
-func _start_game() -> void:
+func _continue_game() -> void:
+    _start_game(true)
+
+func _start_game(from_save := false) -> void:
     if is_instance_valid(menu_layer):
         menu_layer.queue_free()
     menu_layer = null
@@ -121,8 +125,8 @@ func _start_game() -> void:
     fuses = 0
     run_started_at = Time.get_ticks_msec() / 1000.0
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-    level_index = 1
     _load_progress()
+    level_index = clampi(best_level_reached, 1, total_levels) if from_save else 1
     _create_level()
 
 func _create_level() -> void:
@@ -148,6 +152,7 @@ func _load_progress() -> void:
 func _save_progress() -> void:
     var data := ConfigFile.new()
     data.set_value("progress", "best_level", best_level_reached)
+    data.set_value("progress", "last_unlocked_level", best_level_reached)
     data.save("user://backrooms_progress.cfg")
 
 func _material(color: Color, roughness := 0.9) -> StandardMaterial3D:
