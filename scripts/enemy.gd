@@ -177,7 +177,9 @@ func _physics_process(delta: float) -> void:
     var hears_player := distance < (18.0 if sprinting else 7.0) and player_moving
     if sprinting:
         hears_player = distance < 22.0
-    if visible:
+    if state == HuntState.LUNGE and lunge_timer > 0.0:
+        pass
+    elif visible:
         state = HuntState.HUNT
         hunt_memory = 7.0
         alert_time = 5.0
@@ -223,12 +225,12 @@ func _physics_process(delta: float) -> void:
         current_speed *= 0.90
     if state == HuntState.HUNT and distance < 4.5 and attack_cooldown <= 0.0:
         state = HuntState.LUNGE
-        lunge_timer = 0.38
+        lunge_timer = 0.62
         attack_cooldown = 1.7
     if state == HuntState.LUNGE:
-        current_speed = speed * 3.2
+        current_speed = speed * 3.5
         destination = target.global_position
-        if lunge_timer <= 0.0 and distance < attack_distance + 0.4:
+        if lunge_timer <= 0.0 and distance < attack_distance + 1.0:
             if game_ref and game_ref.has_method("player_caught"):
                 game_ref.player_caught()
 
