@@ -1,0 +1,259 @@
+extends Node3D
+
+const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
+var player: PlayerController
+var enemy: Stalker
+var hud: CanvasLayer
+var fuses := 0
+var total_fuses := 3
+var game_over := false
+var won := false
+var objective_label: Label
+var status_label: Label
+var message_label: Label
+var exit_area: Area3D
+var fuse_nodes: Array[Node3D] = []
+
+func _ready() -> void:
+    randomize()
+    _build_environment()
+    _spawn_player()
+    _spawn_items()
+    _spawn_enemy()
+    _build_exit()
+    _build_hud()
+    _show_message("FIND 3 POWER CELLS. THEN REACH THE EXIT.", 5.0)
+
+func _material(color: Color, roughness := 0.9) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color
+    m.roughness = roughness
+    return m
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collision := true) -> MeshInstance3D:
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    mesh_instance.position = pos
+    mesh_instance.material_override = mat
+    parent.add_child(mesh_instance)
+    if collision:
+        var body := StaticBody3D.new()
+        body.position = pos
+        var shape_node := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = size
+        shape_node.shape = shape
+        body.add_child(shape_node)
+        parent.add_child(body)
+    return mesh_instance
+
+func _build_environment() -> void:
+    var floor_mat := _material(Color(0.36, 0.34, 0.22))
+    var wall_mat := _material(Color(0.56, 0.53, 0.34))
+    var ceiling_mat := _material(Color(0.43, 0.41, 0.29))
+    var trim_mat := _material(Color(0.28, 0.26, 0.18))
+    _box(self, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
+    _box(self, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
+    # A connected maze-like floor plan with open sightlines and multiple turns.
+    var walls := [
+        [Vector3(0,1.7,-20),Vector3(42,3.4,0.35)],[Vector3(0,1.7,20),Vector3(42,3.4,0.35)],
+        [Vector3(-20,1.7,0),Vector3(0.35,3.4,40)],[Vector3(20,1.7,0),Vector3(0.35,3.4,40)],
+        [Vector3(-8,1.7,-11),Vector3(0.35,3.4,17)],[Vector3(4,1.7,-12),Vector3(0.35,3.4,16)],
+        [Vector3(11,1.7,-4),Vector3(18,3.4,0.35)],[Vector3(-12,1.7,5),Vector3(15,3.4,0.35)],
+        [Vector3(0,1.7,10),Vector3(0.35,3.4,14)],[Vector3(8,1.7,12),Vector3(0.35,3.4,13)],
+        [Vector3(-3,1.7,-2),Vector3(11,3.4,0.35)],[Vector3(14,1.7,5),Vector3(0.35,3.4,12)],
+        [Vector3(-15,1.7,-14),Vector3(9,3.4,0.35)],[Vector3(1,1.7,17),Vector3(12,3.4,0.35)]
+    ]
+    for item in walls:
+        _box(self, item[1], item[0], wall_mat)
+    # Fluorescent ceiling panels and distant light pools.
+    for x in range(-16, 17, 8):
+        for z in range(-16, 17, 8):
+            var panel := _box(self, Vector3(2.2,0.06,1.0), Vector3(x,3.39,z), _material(Color(0.82,0.78,0.53)), false)
+            var light := OmniLight3D.new()
+            light.position = Vector3(x,3.05,z)
+            light.light_color = Color(1.0,0.84,0.57)
+            light.light_energy = 0.65
+            light.omni_range = 7.5
+            add_child(light)
+    var world_env := WorldEnvironment.new()
+    var env := Environment.new()
+    env.background_mode = Environment.BG_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color(0.38,0.34,0.23)
+    env.ambient_light_energy = 0.35
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.55,0.49,0.31)
+    env.fog_density = 0.025
+    world_env.environment = env
+    add_child(world_env)
+
+func _spawn_player() -> void:
+    player = PLAYER_SCRIPT.new()
+    player.position = Vector3(-16,0.1,-16)
+    player.game_ref = self
+    add_child(player)
+
+func _spawn_items() -> void:
+    var positions := [Vector3(14,0.6,-15), Vector3(-15,0.6,12), Vector3(15,0.6,15)]
+    for p in positions:
+        var item := Area3D.new()
+        item.position = p
+        item.set_script(null)
+        var mesh_instance := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.38,0.55,0.18)
+        mesh_instance.mesh = mesh
+        var mat := _material(Color(0.08,0.8,0.55),0.35)
+        mat.emission_enabled = true
+        mat.emission = Color(0.02,0.6,0.35)
+        mat.emission_energy_multiplier = 2.0
+        mesh_instance.material_override = mat
+        item.add_child(mesh_instance)
+        var area_shape := CollisionShape3D.new()
+        var sphere := SphereShape3D.new()
+        sphere.radius = 1.2
+        area_shape.shape = sphere
+        item.add_child(area_shape)
+        item.body_entered.connect(_on_fuse_touched.bind(item))
+        add_child(item)
+        fuse_nodes.append(item)
+
+func _on_fuse_touched(body: Node3D, item: Node3D) -> void:
+    if body != player or not is_instance_valid(item) or game_over:
+        return
+    fuses += 1
+    player.add_battery(18.0)
+    item.queue_free()
+    fuse_nodes.erase(item)
+    _update_hud()
+    _show_message("POWER CELL RECOVERED  •  %d / %d" % [fuses,total_fuses], 2.5)
+    if fuses == total_fuses:
+        _show_message("EXIT POWER RESTORED. FIND THE GREEN EXIT.", 4.0)
+
+func _spawn_enemy() -> void:
+    enemy = ENEMY_SCRIPT.new()
+    enemy.position = Vector3(15,0.1,-15)
+    enemy.target = player
+    enemy.game_ref = self
+    add_child(enemy)
+
+func _build_exit() -> void:
+    var exit_mat := _material(Color(0.02,0.32,0.18))
+    exit_mat.emission_enabled = true
+    exit_mat.emission = Color(0.0,0.65,0.28)
+    exit_mat.emission_energy_multiplier = 1.6
+    _box(self, Vector3(2.2,2.7,0.22), Vector3(-17,1.35,17), exit_mat, false)
+    exit_area = Area3D.new()
+    exit_area.position = Vector3(-17,1.0,15.8)
+    var shape_node := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(3.0,2.8,2.0)
+    shape_node.shape = shape
+    exit_area.add_child(shape_node)
+    exit_area.body_entered.connect(_on_exit_reached)
+    add_child(exit_area)
+
+func _on_exit_reached(body: Node3D) -> void:
+    if body == player and not game_over:
+        if fuses >= total_fuses:
+            won = true
+            game_over = true
+            _end_screen("YOU ESCAPED", "ALL POWER CELLS RECOVERED")
+        else:
+            _show_message("THE EXIT IS LOCKED. %d POWER CELLS LEFT." % (total_fuses-fuses), 2.5)
+
+func player_caught() -> void:
+    if game_over:
+        return
+    game_over = true
+    _end_screen("CAUGHT", "THE BACKROOMS KEEP WHAT THEY FIND")
+
+func _build_hud() -> void:
+    hud = CanvasLayer.new()
+    add_child(hud)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.add_child(root)
+    objective_label = Label.new()
+    objective_label.position = Vector2(26,22)
+    objective_label.add_theme_font_size_override("font_size",24)
+    objective_label.add_theme_color_override("font_color",Color(0.92,0.86,0.62))
+    root.add_child(objective_label)
+    status_label = Label.new()
+    status_label.position = Vector2(26,58)
+    status_label.add_theme_font_size_override("font_size",18)
+    status_label.add_theme_color_override("font_color",Color(0.72,0.9,0.75))
+    root.add_child(status_label)
+    message_label = Label.new()
+    message_label.anchor_left = 0.1
+    message_label.anchor_right = 0.9
+    message_label.anchor_top = 0.16
+    message_label.anchor_bottom = 0.24
+    message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    message_label.add_theme_font_size_override("font_size",22)
+    message_label.add_theme_color_override("font_color",Color(1.0,0.9,0.66))
+    root.add_child(message_label)
+    _update_hud()
+    _add_touch_button(root,"▲",Vector2(100,560),"move_forward")
+    _add_touch_button(root,"▼",Vector2(100,650),"move_back")
+    _add_touch_button(root,"◀",Vector2(25,605),"move_left")
+    _add_touch_button(root,"▶",Vector2(175,605),"move_right")
+    _add_touch_button(root,"LIGHT",Vector2(-150,590),"flashlight",true)
+    _add_touch_button(root,"USE",Vector2(-150,665),"interact",true)
+
+func _add_touch_button(root: Control, caption: String, pos: Vector2, action: String, right_side := false) -> void:
+    var button := TouchScreenButton.new()
+    var shape := RectangleShape2D.new()
+    shape.size = Vector2(100,70)
+    button.shape = shape
+    button.position = Vector2(get_viewport().get_visible_rect().size.x + pos.x if right_side else pos.x, pos.y)
+    button.action = action
+    root.add_child(button)
+    var label := Label.new()
+    label.text = caption
+    label.position = button.position - Vector2(30,18)
+    label.add_theme_font_size_override("font_size",18)
+    label.add_theme_color_override("font_color",Color(1,1,1,0.85))
+    root.add_child(label)
+
+func _update_hud() -> void:
+    if not is_instance_valid(objective_label):
+        return
+    objective_label.text = "BACKROOMS  /  LEVEL 01"
+    status_label.text = "CELLS  %d/%d     BATTERY  %d%%" % [fuses,total_fuses,int(player.battery)]
+
+func _process(_delta: float) -> void:
+    if player and is_instance_valid(status_label) and not game_over:
+        _update_hud()
+
+func _show_message(value: String, duration: float) -> void:
+    if is_instance_valid(message_label):
+        message_label.text = value
+        await get_tree().create_timer(duration).timeout
+        if is_instance_valid(message_label) and message_label.text == value:
+            message_label.text = ""
+
+func _end_screen(title: String, subtitle: String) -> void:
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    var panel := ColorRect.new()
+    panel.color = Color(0.01,0.012,0.01,0.92)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.add_child(panel)
+    var label := Label.new()
+    label.text = title + "\n" + subtitle + "\n\nTap / press Enter to restart"
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    label.add_theme_font_size_override("font_size",34)
+    label.add_theme_color_override("font_color",Color(0.9,0.83,0.63))
+    panel.add_child(label)
+    set_process_input(true)
+
+func _input(event: InputEvent) -> void:
+    if game_over and (event is InputEventScreenTouch or (event is InputEventKey and event.pressed and event.keycode == KEY_ENTER)):
+        get_tree().reload_current_scene()
