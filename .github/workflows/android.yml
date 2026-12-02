@@ -20,27 +20,36 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends openjdk-17-jdk-headless unzip wget
-          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          # Reuse Java and Android SDK preinstalled on GitHub's ubuntu-24.04 runner.
+          export JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME}}"
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          test -x "$JAVA_HOME/bin/javac"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          test -x "$SDKMANAGER"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -O /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
           sudo install -m 0755 /tmp/godot-bin/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
           unzip -q /tmp/templates.tpz -d /tmp/godot-templates
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+          # Install only SDK components missing from the runner image.
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-34" ]] || packages+=("platforms;android-34")
+          [[ -d "$ANDROID_HOME/build-tools/34.0.0" ]] || packages+=("build-tools;34.0.0")
+          [[ -d "$ANDROID_HOME/platform-tools" ]] || packages+=("platform-tools")
+          [[ -d "$ANDROID_HOME/ndk/23.2.8568313" ]] || packages+=("ndk;23.2.8568313")
+          [[ -d "$ANDROID_HOME/cmake/3.10.2.4988404" ]] || packages+=("cmake;3.10.2.4988404")
+          if (( ${#packages[@]} )); then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "${packages[@]}"
+          fi
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
@@ -71,7 +80,6 @@ jobs:
           set -euxo pipefail
           echo "=== Android SDK ==="
           ls -la "$ANDROID_HOME/build-tools/34.0.0"
-          ls -la "$ANDROID_HOME/build-tools/35.0.0"
           ls -la "$ANDROID_HOME/platforms/android-34"
           ls -la "$ANDROID_HOME/ndk/23.2.8568313"
           ls -la "$ANDROID_HOME/cmake/3.10.2.4988404"
