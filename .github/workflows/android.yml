@@ -77,7 +77,26 @@ jobs:
           ls -la "$ANDROID_HOME/cmake/3.10.2.4988404"
           echo "=== Export templates ==="
           ls -lah "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          godot --headless --editor --path . --import --verbose
           godot --headless --editor --path . --quit --verbose
+          cat > /tmp/verify_backrooms_assets.gd <<'GDSCRIPT'
+          extends SceneTree
+          func _initialize():
+              var paths = [
+                  "res://assets/backrooms_wall.glb",
+                  "res://assets/backrooms_carpet.glb",
+                  "res://assets/backrooms_fluorescent_ceiling.glb"
+              ]
+              for path in paths:
+                  var resource = ResourceLoader.load(path)
+                  if resource == null or not resource is PackedScene:
+                      push_error("3D ASSET IMPORT FAILED: " + path)
+                      quit(1)
+                      return
+                  print("3D ASSET VERIFIED: ", path)
+              quit(0)
+          GDSCRIPT
+          godot --headless --path . --script /tmp/verify_backrooms_assets.gd
 
       - name: Run gameplay smoke test
         shell: bash
