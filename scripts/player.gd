@@ -10,6 +10,8 @@ var battery := 100.0
 var stamina := 100.0
 var sprinting := false
 var game_ref: Node
+var virtual_move := Vector2.ZERO
+var look_touch_id := -1
 
 var camera: Camera3D
 var lamp: SpotLight3D
@@ -40,10 +42,13 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and look_enabled:
         _apply_look(event.relative, mouse_sensitivity)
-    elif event is InputEventScreenDrag and look_enabled:
-        # Keep the left side of the screen for movement buttons; drag the right side to look.
-        if event.position.x > get_viewport().get_visible_rect().size.x * 0.34:
-            _apply_look(event.relative, 0.004)
+    elif event is InputEventScreenTouch:
+        if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and look_touch_id == -1:
+            look_touch_id = event.index
+        elif not event.pressed and event.index == look_touch_id:
+            look_touch_id = -1
+    elif event is InputEventScreenDrag and look_enabled and event.index == look_touch_id:
+        _apply_look(event.relative, 0.0032)
     if event.is_action_pressed("flashlight"):
         toggle_flashlight()
 
@@ -57,6 +62,8 @@ func _physics_process(delta: float) -> void:
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
         Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
     )
+    input_dir += virtual_move
+    input_dir = input_dir.limit_length(1.0)
     var direction := (global_transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
     sprinting = Input.is_action_pressed("sprint") and input_dir.length() > 0.1 and stamina > 1.0
     var current_speed := speed
@@ -81,6 +88,9 @@ func _physics_process(delta: float) -> void:
         battery = maxf(0.0, battery - delta * 0.48)
         if battery <= 0.0:
             toggle_flashlight()
+
+func set_virtual_move(value: Vector2) -> void:
+    virtual_move = value.limit_length(1.0)
 
 func toggle_flashlight() -> void:
     if battery <= 0.0 and not flashlight_on:
