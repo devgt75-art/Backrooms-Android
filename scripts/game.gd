@@ -18,6 +18,10 @@ var menu_layer: CanvasLayer
 var paused := false
 var best_escape_time := 0.0
 var run_started_at := 0.0
+var level_index := 1
+var total_levels := 3
+var level_root: Node3D
+var best_level_reached := 1
 
 func _ready() -> void:
     randomize()
@@ -117,13 +121,34 @@ func _start_game() -> void:
     fuses = 0
     run_started_at = Time.get_ticks_msec() / 1000.0
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    level_index = 1
+    _load_progress()
+    _create_level()
+
+func _create_level() -> void:
+    level_root = Node3D.new()
+    level_root.name = "Level_%02d" % level_index
+    add_child(level_root)
     _build_environment()
     _spawn_player()
     _spawn_items()
     _spawn_enemy()
     _build_exit()
-    _build_hud()
-    _show_message("FIND 3 POWER CELLS. THEN REACH THE EXIT.", 5.0)
+    if not is_instance_valid(hud):
+        _build_hud()
+    else:
+        _update_hud()
+    _show_message("LEVEL %02d — FIND 3 POWER CELLS. REACH THE EXIT." % level_index, 5.0)
+
+func _load_progress() -> void:
+    var data := ConfigFile.new()
+    if data.load("user://backrooms_progress.cfg") == OK:
+        best_level_reached = int(data.get_value("progress", "best_level", 1))
+
+func _save_progress() -> void:
+    var data := ConfigFile.new()
+    data.set_value("progress", "best_level", best_level_reached)
+    data.save("user://backrooms_progress.cfg")
 
 func _material(color: Color, roughness := 0.9) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -151,12 +176,23 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collision 
     return mesh_instance
 
 func _build_environment() -> void:
-    var floor_mat := _material(Color(0.36, 0.34, 0.22))
-    var wall_mat := _material(Color(0.56, 0.53, 0.34))
-    var ceiling_mat := _material(Color(0.43, 0.41, 0.29))
+    var floor_color := Color(0.36, 0.34, 0.22)
+    var wall_color := Color(0.56, 0.53, 0.34)
+    var ceiling_color := Color(0.43, 0.41, 0.29)
+    if level_index == 2:
+        floor_color = Color(0.16, 0.25, 0.22)
+        wall_color = Color(0.27, 0.43, 0.35)
+        ceiling_color = Color(0.22, 0.31, 0.27)
+    elif level_index == 3:
+        floor_color = Color(0.22, 0.13, 0.12)
+        wall_color = Color(0.40, 0.22, 0.18)
+        ceiling_color = Color(0.27, 0.16, 0.15)
+    var floor_mat := _material(floor_color)
+    var wall_mat := _material(wall_color)
+    var ceiling_mat := _material(ceiling_color)
     var trim_mat := _material(Color(0.28, 0.26, 0.18))
-    _box(self, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
-    _box(self, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
+    _box(level_root, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
+    _box(level_root, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
     # A connected maze-like floor plan with open sightlines and multiple turns.
     var walls := [
         [Vector3(0,1.7,-20),Vector3(42,3.4,0.35)],[Vector3(0,1.7,20),Vector3(42,3.4,0.35)],
@@ -168,17 +204,17 @@ func _build_environment() -> void:
         [Vector3(-15,1.7,-14),Vector3(9,3.4,0.35)],[Vector3(1,1.7,17),Vector3(12,3.4,0.35)]
     ]
     for item in walls:
-        _box(self, item[1], item[0], wall_mat)
+        _box(level_root, item[1], item[0], wall_mat)
     # Fluorescent ceiling panels and distant light pools.
     for x in range(-16, 17, 8):
         for z in range(-16, 17, 8):
-            var panel := _box(self, Vector3(2.2,0.06,1.0), Vector3(x,3.39,z), _material(Color(0.82,0.78,0.53)), false)
+            var panel := _box(level_root, Vector3(2.2,0.06,1.0), Vector3(x,3.39,z), _material(Color(0.82,0.78,0.53)), false)
             var light := OmniLight3D.new()
             light.position = Vector3(x,3.05,z)
-            light.light_color = Color(1.0,0.84,0.57)
+            light.light_color = Color(1.0,0.84,0.57) if level_index == 1 else (Color(0.54,0.86,0.72) if level_index == 2 else Color(0.95,0.48,0.34))
             light.light_energy = 0.65
             light.omni_range = 7.5
-            add_child(light)
+            level_root.add_child(light)
     var world_env := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
@@ -187,16 +223,16 @@ func _build_environment() -> void:
     env.ambient_light_energy = 0.35
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.fog_enabled = true
-    env.fog_light_color = Color(0.55,0.49,0.31)
+    env.fog_light_color = Color(0.55,0.49,0.31) if level_index == 1 else (Color(0.28,0.47,0.40) if level_index == 2 else Color(0.48,0.24,0.20))
     env.fog_density = 0.025
     world_env.environment = env
-    add_child(world_env)
+    level_root.add_child(world_env)
 
 func _spawn_player() -> void:
     player = PLAYER_SCRIPT.new()
     player.position = Vector3(-16,0.1,-16)
     player.game_ref = self
-    add_child(player)
+    level_root.add_child(player)
 
 func _spawn_items() -> void:
     var positions := [Vector3(14,0.6,-15), Vector3(-15,0.6,12), Vector3(15,0.6,15)]
@@ -220,7 +256,7 @@ func _spawn_items() -> void:
         area_shape.shape = sphere
         item.add_child(area_shape)
         item.body_entered.connect(_on_fuse_touched.bind(item))
-        add_child(item)
+        level_root.add_child(item)
         fuse_nodes.append(item)
 
 func _on_fuse_touched(body: Node3D, item: Node3D) -> void:
@@ -240,14 +276,14 @@ func _spawn_enemy() -> void:
     enemy.position = Vector3(15,0.1,-15)
     enemy.target = player
     enemy.game_ref = self
-    add_child(enemy)
+    level_root.add_child(enemy)
 
 func _build_exit() -> void:
     var exit_mat := _material(Color(0.02,0.32,0.18))
     exit_mat.emission_enabled = true
     exit_mat.emission = Color(0.0,0.65,0.28)
     exit_mat.emission_energy_multiplier = 1.6
-    _box(self, Vector3(2.2,2.7,0.22), Vector3(-17,1.35,17), exit_mat, false)
+    _box(level_root, Vector3(2.2,2.7,0.22), Vector3(-17,1.35,17), exit_mat, false)
     exit_area = Area3D.new()
     exit_area.position = Vector3(-17,1.0,15.8)
     var shape_node := CollisionShape3D.new()
@@ -256,18 +292,23 @@ func _build_exit() -> void:
     shape_node.shape = shape
     exit_area.add_child(shape_node)
     exit_area.body_entered.connect(_on_exit_reached)
-    add_child(exit_area)
+    level_root.add_child(exit_area)
 
 func _on_exit_reached(body: Node3D) -> void:
     if body == player and not game_over:
         if fuses >= total_fuses:
-            won = true
-            game_over = true
-            if is_instance_valid(player):
-                player.set_physics_process(false)
-            if is_instance_valid(enemy):
-                enemy.set_physics_process(false)
-            _end_screen("YOU ESCAPED", "ALL POWER CELLS RECOVERED")
+            if level_index < total_levels:
+                _advance_level()
+            else:
+                won = true
+                game_over = true
+                if is_instance_valid(player):
+                    player.set_physics_process(false)
+                if is_instance_valid(enemy):
+                    enemy.set_physics_process(false)
+                best_level_reached = maxi(best_level_reached, total_levels + 1)
+                _save_progress()
+                _end_screen("YOU ESCAPED", "ALL 3 LEVELS CLEARED")
         else:
             _show_message("THE EXIT IS LOCKED. %d POWER CELLS LEFT." % (total_fuses-fuses), 2.5)
 
@@ -280,6 +321,19 @@ func player_caught() -> void:
     if is_instance_valid(enemy):
         enemy.set_physics_process(false)
     _end_screen("CAUGHT", "THE BACKROOMS KEEP WHAT THEY FIND")
+
+func _advance_level() -> void:
+    level_index += 1
+    best_level_reached = maxi(best_level_reached, level_index)
+    _save_progress()
+    fuses = 0
+    game_over = false
+    won = false
+    if is_instance_valid(level_root):
+        level_root.queue_free()
+    await get_tree().process_frame
+    fuse_nodes.clear()
+    _create_level()
 
 func _build_hud() -> void:
     hud = CanvasLayer.new()
@@ -339,7 +393,7 @@ func _add_touch_button(root: Control, caption: String, pos: Vector2, action: Str
 func _update_hud() -> void:
     if not is_instance_valid(objective_label):
         return
-    objective_label.text = "BACKROOMS  /  LEVEL 01"
+    objective_label.text = "BACKROOMS  /  LEVEL %02d" % level_index
     status_label.text = "CELLS  %d/%d     BATTERY  %d%%" % [fuses,total_fuses,int(player.battery)]
 
 func _process(_delta: float) -> void:
