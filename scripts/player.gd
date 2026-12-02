@@ -35,11 +35,18 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and look_enabled:
-        rotate_y(-event.relative.x * mouse_sensitivity)
-        camera.rotate_x(-event.relative.y * mouse_sensitivity)
-        camera.rotation.x = clamp(camera.rotation.x, -1.35, 1.35)
+        _apply_look(event.relative, mouse_sensitivity)
+    elif event is InputEventScreenDrag and look_enabled:
+        # Keep the left side of the screen for movement buttons; drag the right side to look.
+        if event.position.x > get_viewport().get_visible_rect().size.x * 0.34:
+            _apply_look(event.relative, 0.004)
     if event.is_action_pressed("flashlight"):
         toggle_flashlight()
+
+func _apply_look(delta_pixels: Vector2, sensitivity: float) -> void:
+    rotate_y(-delta_pixels.x * sensitivity)
+    camera.rotate_x(-delta_pixels.y * sensitivity)
+    camera.rotation.x = clamp(camera.rotation.x, -1.35, 1.35)
 
 func _physics_process(delta: float) -> void:
     var input_dir := Vector2(
