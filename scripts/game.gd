@@ -404,18 +404,22 @@ func _build_hud() -> void:
     add_child(hud)
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hud.add_child(root)
     objective_label = Label.new()
+    objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     objective_label.position = Vector2(26,22)
     objective_label.add_theme_font_size_override("font_size",24)
     objective_label.add_theme_color_override("font_color",Color(0.92,0.86,0.62))
     root.add_child(objective_label)
     status_label = Label.new()
+    status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     status_label.position = Vector2(26,58)
     status_label.add_theme_font_size_override("font_size",18)
     status_label.add_theme_color_override("font_color",Color(0.72,0.9,0.75))
     root.add_child(status_label)
     message_label = Label.new()
+    message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     message_label.anchor_left = 0.1
     message_label.anchor_right = 0.9
     message_label.anchor_top = 0.16
@@ -440,6 +444,7 @@ func _build_hud() -> void:
 
     var look_hint := Label.new()
     look_hint.text = "DRAG TO LOOK"
+    look_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
     look_hint.anchor_left = 0.5
     look_hint.anchor_right = 1.0
     look_hint.anchor_top = 1.0
@@ -457,7 +462,7 @@ func _build_hud() -> void:
     var run_button := _make_hud_button(root,"RUN",Vector2(-174,-194),Vector2(-28,-110))
     run_button.button_down.connect(func(): Input.action_press("sprint"))
     run_button.button_up.connect(func(): Input.action_release("sprint"))
-    var pause_button := _make_hud_button(root,"Ⅱ",Vector2(-82,24),Vector2(-24,24))
+    var pause_button := _make_hud_button(root,"Ⅱ",Vector2(-82,24),Vector2(-24,82))
     pause_button.pressed.connect(_toggle_pause)
 
 func _make_hud_button(root: Control, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
