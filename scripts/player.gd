@@ -72,6 +72,11 @@ func _physics_process(delta: float) -> void:
     else:
         velocity.y = 0
     move_and_slide()
+    var moving := input_dir.length() > 0.1 and is_on_floor()
+    if camera:
+        var bob := sin(Time.get_ticks_msec() * 0.012) * (0.025 if moving else 0.0)
+        camera.position.y = lerpf(camera.position.y, 1.52 + bob, delta * 10.0)
+        camera.fov = lerpf(camera.fov, 84.0 if sprinting else 78.0, delta * 5.0)
     if flashlight_on:
         battery = maxf(0.0, battery - delta * 0.48)
         if battery <= 0.0:
