@@ -284,6 +284,33 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collision 
         parent.add_child(body)
     return mesh_instance
 
+func _instantiate_visual_asset(path: String, pos: Vector3, yaw := 0.0, scale_value := Vector3.ONE) -> Node3D:
+    var packed := ResourceLoader.load(path) as PackedScene
+    if packed == null:
+        return null
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        return null
+    instance.position = pos
+    instance.rotation.y = yaw
+    instance.scale = scale_value
+    level_root.add_child(instance)
+    return instance
+
+func _tile_asset_grid(path: String, start: Vector3, columns: int, rows: int, spacing: float, scale_value: Vector3) -> void:
+    for x in range(columns):
+        for z in range(rows):
+            _instantiate_visual_asset(path, start + Vector3(float(x) * spacing, 0.0, float(z) * spacing), 0.0, scale_value)
+
+func _place_wall_asset(pos: Vector3, size: Vector3) -> void:
+    var horizontal := size.x >= size.z
+    var length := size.x if horizontal else size.z
+    var count := maxi(1, ceili(length / 2.0))
+    for i in range(count):
+        var offset := (float(i) - float(count - 1) * 0.5) * 2.0
+        var piece_pos := pos + (Vector3(offset, -0.02, 0.0) if horizontal else Vector3(0.0, -0.02, offset))
+        _instantiate_visual_asset("res://assets/backrooms_wall.glb", piece_pos, 0.0 if horizontal else PI * 0.5, Vector3(1.0, 1.25, 1.0))
+
 func _build_environment() -> void:
     var floor_color := Color(0.36, 0.34, 0.22)
     var wall_color := Color(0.56, 0.53, 0.34)
@@ -318,8 +345,12 @@ func _build_environment() -> void:
     floor_mat.uv1_scale = Vector3(4.0, 4.0, 4.0)
     flicker_lights.clear()
     var trim_mat := _material(Color(0.28, 0.26, 0.18))
-    _box(level_root, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
-    _box(level_root, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
+    var floor_visual := _box(level_root, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
+    floor_visual.visible = false
+    _tile_asset_grid("res://assets/backrooms_carpet.glb", Vector3(-18.0, -0.12, -18.0), 7, 7, 6.0, Vector3(3.0, 1.0, 3.0))
+    var ceiling_visual := _box(level_root, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
+    ceiling_visual.visible = false
+    _tile_asset_grid("res://assets/backrooms_fluorescent_ceiling.glb", Vector3(-16.0, 3.30, -16.0), 5, 5, 8.0, Vector3(4.0, 1.0, 4.0))
     # A connected maze-like floor plan with open sightlines and multiple turns.
     var walls := [
         [Vector3(0,1.7,-20),Vector3(42,3.4,0.35)],[Vector3(0,1.7,20),Vector3(42,3.4,0.35)],
@@ -331,7 +362,9 @@ func _build_environment() -> void:
         [Vector3(-15,1.7,-14),Vector3(9,3.4,0.35)],[Vector3(1,1.7,17),Vector3(12,3.4,0.35)]
     ]
     for item in walls:
-        _box(level_root, item[1], item[0], wall_mat)
+        var collision_wall := _box(level_root, item[1], item[0], wall_mat)
+        collision_wall.visible = false
+        _place_wall_asset(item[0], item[1])
     # Each chapter changes the geometry, not only the color palette.
     if level_index == 2:
         for p in [Vector3(-14,1.55,-8),Vector3(-2,1.55,-15),Vector3(10,1.55,-9),Vector3(15,1.55,9),Vector3(-7,1.55,14)]:
