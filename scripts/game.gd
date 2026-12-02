@@ -31,7 +31,11 @@ var ambience_sample_index := 0
 func _ready() -> void:
     randomize()
     _load_progress()
-    _build_main_menu()
+    if OS.get_cmdline_user_args().has("--smoke-test"):
+        _start_game()
+        get_tree().create_timer(5.0).timeout.connect(get_tree().quit)
+    else:
+        _build_main_menu()
 
 func _make_menu_button(parent: Control, caption: String, callback: Callable) -> Button:
     var button := Button.new()
