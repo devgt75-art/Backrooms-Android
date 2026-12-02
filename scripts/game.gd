@@ -22,6 +22,8 @@ var level_index := 1
 var total_levels := 3
 var level_root: Node3D
 var best_level_reached := 1
+var flicker_lights: Array[OmniLight3D] = []
+var ambience_clock := 0.0
 
 func _ready() -> void:
     randomize()
@@ -196,6 +198,24 @@ func _build_environment() -> void:
     var floor_mat := _material(floor_color)
     var wall_mat := _material(wall_color)
     var ceiling_mat := _material(ceiling_color)
+    var wall_noise := FastNoiseLite.new()
+    wall_noise.frequency = 0.045
+    wall_noise.fractal_octaves = 3
+    var wall_texture := NoiseTexture2D.new()
+    wall_texture.width = 256
+    wall_texture.height = 256
+    wall_texture.noise = wall_noise
+    wall_mat.albedo_texture = wall_texture
+    wall_mat.uv1_scale = Vector3(3.0, 3.0, 3.0)
+    var floor_noise := FastNoiseLite.new()
+    floor_noise.frequency = 0.075
+    var floor_texture := NoiseTexture2D.new()
+    floor_texture.width = 256
+    floor_texture.height = 256
+    floor_texture.noise = floor_noise
+    floor_mat.albedo_texture = floor_texture
+    floor_mat.uv1_scale = Vector3(4.0, 4.0, 4.0)
+    flicker_lights.clear()
     var trim_mat := _material(Color(0.28, 0.26, 0.18))
     _box(level_root, Vector3(42, 0.3, 42), Vector3(0, -0.18, 0), floor_mat)
     _box(level_root, Vector3(42, 0.25, 42), Vector3(0, 3.55, 0), ceiling_mat)
@@ -221,6 +241,7 @@ func _build_environment() -> void:
             light.light_energy = 0.65
             light.omni_range = 7.5
             level_root.add_child(light)
+            flicker_lights.append(light)
     var world_env := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
@@ -402,7 +423,14 @@ func _update_hud() -> void:
     objective_label.text = "BACKROOMS  /  LEVEL %02d" % level_index
     status_label.text = "CELLS  %d/%d     BATTERY  %d%%     STAMINA  %d%%" % [fuses,total_fuses,int(player.battery),int(player.stamina)]
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+    ambience_clock += delta
+    for light in flicker_lights:
+        if is_instance_valid(light):
+            if randf() < 0.002:
+                light.light_energy = 0.08
+            else:
+                light.light_energy = lerpf(light.light_energy, 0.62, delta * 7.0) + sin(ambience_clock * 8.0 + light.position.x) * 0.008
     if player and is_instance_valid(status_label) and not game_over:
         _update_hud()
 
