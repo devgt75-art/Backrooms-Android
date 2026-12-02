@@ -73,6 +73,13 @@ jobs:
             test "$(head -c 4 "$asset")" = "glTF"
             file "$asset"
           done
+          # Convert quantized mesh attributes to standard float attributes for Godot 4.4.
+          npm install --global @gltf-transform/cli
+          for asset in assets/*.glb; do
+            tmp="${asset%.glb}.godot.glb"
+            gltf-transform dequantize "$asset" "$tmp"
+            mv "$tmp" "$asset"
+          done
 
       - name: Import project and validate scripts
         shell: bash
