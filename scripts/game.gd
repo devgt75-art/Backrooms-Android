@@ -32,6 +32,10 @@ var ambience_sample_index := 0
 
 func _ready() -> void:
     randomize()
+    var saved_settings := ConfigFile.new()
+    if saved_settings.load("user://backrooms_settings.cfg") == OK:
+        var saved_volume := float(saved_settings.get_value("audio","master_volume",0.8))
+        AudioServer.set_bus_volume_db(0,linear_to_db(maxf(saved_volume,0.001)))
     if not InputMap.has_action("sprint"):
         InputMap.add_action("sprint")
     _load_progress()
@@ -82,8 +86,8 @@ func _build_main_menu() -> void:
     background.add_child(glow)
     var content := VBoxContainer.new()
     content.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    content.position = Vector2(-170, -220)
-    content.custom_minimum_size = Vector2(340, 440)
+    content.position = Vector2(-170, -280)
+    content.custom_minimum_size = Vector2(340, 560)
     content.add_theme_constant_override("separation", 16)
     menu_layer.add_child(content)
     var eyebrow := Label.new()
