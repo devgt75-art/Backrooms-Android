@@ -372,7 +372,7 @@ func _build_hud() -> void:
     _add_touch_button(root,"◀",Vector2(25,605),"move_left")
     _add_touch_button(root,"▶",Vector2(175,605),"move_right")
     _add_touch_button(root,"LIGHT",Vector2(-150,590),"flashlight",true)
-    _add_touch_button(root,"USE",Vector2(-150,665),"interact",true)
+    _add_touch_button(root,"RUN",Vector2(-150,665),"sprint",true)
     var pause_button := Button.new()
     pause_button.text = "Ⅱ"
     pause_button.position = Vector2(get_viewport().get_visible_rect().size.x - 76, 24)
@@ -400,7 +400,7 @@ func _update_hud() -> void:
     if not is_instance_valid(objective_label):
         return
     objective_label.text = "BACKROOMS  /  LEVEL %02d" % level_index
-    status_label.text = "CELLS  %d/%d     BATTERY  %d%%" % [fuses,total_fuses,int(player.battery)]
+    status_label.text = "CELLS  %d/%d     BATTERY  %d%%     STAMINA  %d%%" % [fuses,total_fuses,int(player.battery),int(player.stamina)]
 
 func _process(_delta: float) -> void:
     if player and is_instance_valid(status_label) and not game_over:
