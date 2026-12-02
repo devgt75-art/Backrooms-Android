@@ -35,7 +35,7 @@ jobs:
           unzip -q /tmp/templates.tpz -d /tmp/godot-templates
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
@@ -45,7 +45,7 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_password = "android"
+          export/android/debug_keystore_pass = "android"
           EOF
 
       - name: Import project and validate scripts
@@ -53,8 +53,10 @@ jobs:
         run: |
           set -euxo pipefail
           echo "=== Android SDK ==="
-          ls -la "$ANDROID_HOME/build-tools/35.0.0" || true
-          ls -la "$ANDROID_HOME/platforms/android-35" || true
+          ls -la "$ANDROID_HOME/build-tools/34.0.0"
+          ls -la "$ANDROID_HOME/platforms/android-34"
+          ls -la "$ANDROID_HOME/ndk/23.2.8568313"
+          ls -la "$ANDROID_HOME/cmake/3.10.2.4988404"
           echo "=== Export templates ==="
           ls -lah "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           godot --headless --editor --path . --quit --verbose
