@@ -5,6 +5,7 @@ class_name PlayerController
 @export var mouse_sensitivity := 0.002
 var gravity := 18.0
 var look_enabled := true
+var look_sensitivity := 0.0032
 var flashlight_on := true
 var battery := 100.0
 var stamina := 100.0
@@ -20,6 +21,10 @@ func _ready() -> void:
     if not InputMap.has_action("sprint"):
         InputMap.add_action("sprint")
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    var settings := ConfigFile.new()
+    if settings.load("user://backrooms_settings.cfg") == OK:
+        look_sensitivity = float(settings.get_value("controls","look_sensitivity",0.0032))
+        mouse_sensitivity = look_sensitivity * 0.625
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
     capsule.radius = 0.34
@@ -48,7 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
         elif not event.pressed and event.index == look_touch_id:
             look_touch_id = -1
     elif event is InputEventScreenDrag and look_enabled and event.index == look_touch_id:
-        _apply_look(event.relative, 0.0032)
+        _apply_look(event.relative, look_sensitivity)
     if event.is_action_pressed("flashlight"):
         toggle_flashlight()
 
