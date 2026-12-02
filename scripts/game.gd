@@ -25,6 +25,7 @@ var best_level_reached := 1
 
 func _ready() -> void:
     randomize()
+    _load_progress()
     _build_main_menu()
 
 func _make_menu_button(parent: Control, caption: String, callback: Callable) -> Button:
